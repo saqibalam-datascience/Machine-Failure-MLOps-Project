@@ -2,7 +2,7 @@ data:
   uci_id: 601
   raw_path: "data/raw/ai4i_2020_raw.csv"
   processed_dir: "data/processed"
-  notebook_processed_dataset: 'D:\Projects\Machine_Failure\data\notebook_data\ai4i_2020_clean.csv'
+  notebook_processed_dataset: "data/notebook_data/ai4i_2020_clean.csv"
   target_col: "machine_failure"
   expected_rows: 10000
 

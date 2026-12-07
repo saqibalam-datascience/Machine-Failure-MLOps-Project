@@ -11,5 +11,7 @@ data/monitoring/
 *.joblib
 
 mlruns/
+mlartifacts/
 mlflow.db
+mlflow.db-*
 reports/*.html
