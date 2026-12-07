@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+mlruns/
+mlflow.db
+data/notebook_data/
+data/monitoring/

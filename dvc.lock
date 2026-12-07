@@ -1,0 +1,153 @@
+schema: '2.0'
+stages:
+  ingest:
+    cmd: python -m machine_failure.step1_ingest
+    deps:
+    - path: src/machine_failure/config.py
+      hash: md5
+      md5: 4480dd7642448eed7da9f22f0667eed4
+      size: 948
+    - path: src/machine_failure/step1_ingest.py
+      hash: md5
+      md5: 7e9da7fcf6e4d89d68c18c0db3e6094f
+      size: 2402
+    - path: src/machine_failure/step2_validate.py
+      hash: md5
+      md5: 4b5d0cda879be4933325041a333addef
+      size: 3098
+    params:
+      configs/config.yaml:
+        data.expected_rows: 10000
+        data.raw_path: data/raw/ai4i_2020_raw.csv
+        data.target_col: machine_failure
+        data.uci_id: 601
+        features:
+          categorical_cols:
+          - type
+          numeric_cols:
+          - air_temperature
+          - process_temperature
+          - rotational_speed
+          - torque
+          - tool_wear
+    outs:
+    - path: data/raw/ai4i_2020_raw.csv
+      hash: md5
+      md5: f05d886ff10091eb1f17505fe13a0e44
+      size: 304961
+  validate:
+    cmd: python -m machine_failure.step2_validate
+    deps:
+    - path: data/raw/ai4i_2020_raw.csv
+      hash: md5
+      md5: f05d886ff10091eb1f17505fe13a0e44
+      size: 304961
+    - path: src/machine_failure/config.py
+      hash: md5
+      md5: 4480dd7642448eed7da9f22f0667eed4
+      size: 948
+    - path: src/machine_failure/step2_validate.py
+      hash: md5
+      md5: 4b5d0cda879be4933325041a333addef
+      size: 3098
+  split:
+    cmd: python -m machine_failure.step3_split
+    deps:
+    - path: data/raw/ai4i_2020_raw.csv
+      hash: md5
+      md5: f05d886ff10091eb1f17505fe13a0e44
+      size: 304961
+    - path: src/machine_failure/config.py
+      hash: md5
+      md5: 4480dd7642448eed7da9f22f0667eed4
+      size: 948
+    - path: src/machine_failure/step2_validate.py
+      hash: md5
+      md5: 4b5d0cda879be4933325041a333addef
+      size: 3098
+    - path: src/machine_failure/step3_split.py
+      hash: md5
+      md5: b22a9747966d34b82bb1ed62a39865f7
+      size: 1733
+    params:
+      configs/config.yaml:
+        data.processed_dir: data/processed
+        data.target_col: machine_failure
+        split:
+          test_size: 0.15
+          val_size: 0.15
+          random_state: 42
+          stratify: true
+    outs:
+    - path: data/processed/test.csv
+      hash: md5
+      md5: f7ba46f1977f160352c5a0df623cd963
+      size: 45857
+    - path: data/processed/train.csv
+      hash: md5
+      md5: 137f593c14c35c8ae4504ba7c1d8ef88
+      size: 213486
+    - path: data/processed/val.csv
+      hash: md5
+      md5: 68168d62d28662e26789f1e3bf8dc357
+      size: 45802
+  train:
+    cmd: python -m machine_failure.step5_train
+    deps:
+    - path: data/processed/test.csv
+      hash: md5
+      md5: f7ba46f1977f160352c5a0df623cd963
+      size: 45857
+    - path: data/processed/train.csv
+      hash: md5
+      md5: 137f593c14c35c8ae4504ba7c1d8ef88
+      size: 213486
+    - path: data/processed/val.csv
+      hash: md5
+      md5: 68168d62d28662e26789f1e3bf8dc357
+      size: 45802
+    - path: src/machine_failure/config.py
+      hash: md5
+      md5: 4480dd7642448eed7da9f22f0667eed4
+      size: 948
+    - path: src/machine_failure/step4_features.py
+      hash: md5
+      md5: 62b6ed32b8b686e06666d1468160c42d
+      size: 3052
+    - path: src/machine_failure/step5_train.py
+      hash: md5
+      md5: 9881f2c50e68481f58e5a51b6dd42de8
+      size: 4334
+    params:
+      configs/config.yaml:
+        features:
+          categorical_cols:
+          - type
+          numeric_cols:
+          - air_temperature
+          - process_temperature
+          - rotational_speed
+          - torque
+          - tool_wear
+        mlflow:
+          tracking_uri: sqlite:///mlflow.db
+          experiment_name: ai4i-predictive-maintenance
+        model:
+          artifact_path: models/predictive_maintenance_pipeline.joblib
+          threshold: 0.5359
+          params:
+            n_estimators: 300
+            max_depth: 12
+            min_samples_leaf: 1
+            class_weight: balanced_subsample
+            random_state: 42
+            n_jobs: -1
+    outs:
+    - path: models/predictive_maintenance_pipeline.joblib
+      hash: md5
+      md5: 8209779ee27bec7969bfa3f1294f832b
+      size: 5508896
+    - path: reports/metrics.json
+      hash: md5
+      md5: 8a2411feb8973f2486056fc76ab10cbf
+      size: 254

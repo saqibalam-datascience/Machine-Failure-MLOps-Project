@@ -1,0 +1,32 @@
+[project]
+name = "machine-failure"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "dvc>=3.67.1",
+    "evidently>=0.7.23",
+    "fastapi>=0.165.2",
+    "httpx>=0.29.0",
+    "joblib>=1.6.0",
+    "mlflow>=3.18.0",
+    "numpy>=2.5.5",
+    "pandas>=3.1.2",
+    "pandera>=0.36.0",
+    "pydantic>=2.14.4",
+    "pytest>=9.2.0",
+    "pyyaml>=6.0.4",
+    "requests>=2.34.2",
+    "scikit-learn>=1.9.1",
+    "streamlit>=1.68.0",
+    "ucimlrepo>=0.0.7",
+    "uvicorn>=0.55.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/machine_failure"]

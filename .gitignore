@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+.ipynb_checkpoints/
+.pytest_cache/
+.env
+
+data/notebook_data/
+data/monitoring/
+*.joblib
+
+mlruns/
+mlflow.db
+reports/*.html

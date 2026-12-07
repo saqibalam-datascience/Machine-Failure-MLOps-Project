@@ -1,0 +1,37 @@
+data:
+  uci_id: 601
+  raw_path: "data/raw/ai4i_2020_raw.csv"
+  processed_dir: "data/processed"
+  notebook_processed_dataset: 'D:\Projects\Machine_Failure\data\notebook_data\ai4i_2020_clean.csv'
+  target_col: "machine_failure"
+  expected_rows: 10000
+
+features:
+  categorical_cols: ["type"]
+  numeric_cols:
+    - "air_temperature"
+    - "process_temperature"
+    - "rotational_speed"
+    - "torque"
+    - "tool_wear"
+
+split:
+  test_size: 0.15
+  val_size: 0.15          # e.g., 70% train / 15% val / 15% test
+  random_state: 42
+  stratify: true         # important because failures are ~3.4%
+
+model:
+  artifact_path: "models/predictive_maintenance_pipeline.joblib"
+  threshold: 0.5359
+  params:
+    n_estimators: 300
+    max_depth: 12
+    min_samples_leaf: 1
+    class_weight: "balanced_subsample"
+    random_state: 42
+    n_jobs: -1
+
+mlflow:
+  tracking_uri: "sqlite:///mlflow.db"
+  experiment_name: "ai4i-predictive-maintenance"

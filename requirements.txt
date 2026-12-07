@@ -1,0 +1,28 @@
+# Data & Validation
+ucimlrepo
+pandas
+numpy
+pandera
+
+# Modeling & Pipelines
+scikit-learn
+joblib
+
+# Versioning & Experiment Tracking
+dvc
+mlflow
+
+# Serving & UI
+fastapi
+uvicorn
+pydantic
+streamlit
+requests
+
+# Monitoring
+evidently
+
+# Testing & Config
+pytest
+httpx
+pyyaml

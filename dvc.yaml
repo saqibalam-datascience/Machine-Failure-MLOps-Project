@@ -1,0 +1,60 @@
+stages:
+  ingest:
+    cmd: python -m machine_failure.step1_ingest
+    deps:
+      - src/machine_failure/step1_ingest.py
+      - src/machine_failure/step2_validate.py
+      - src/machine_failure/config.py
+    params:
+      - configs/config.yaml:
+          - data.uci_id
+          - data.raw_path
+          - data.expected_rows
+          - data.target_col
+          - features
+    outs:
+      - data/raw/ai4i_2020_raw.csv
+
+  validate:
+    cmd: python -m machine_failure.step2_validate
+    deps:
+      - src/machine_failure/step2_validate.py
+      - src/machine_failure/config.py
+      - data/raw/ai4i_2020_raw.csv
+
+  split:
+    cmd: python -m machine_failure.step3_split
+    deps:
+      - src/machine_failure/step3_split.py
+      - src/machine_failure/step2_validate.py
+      - src/machine_failure/config.py
+      - data/raw/ai4i_2020_raw.csv
+    params:
+      - configs/config.yaml:
+          - data.processed_dir
+          - data.target_col
+          - split
+    outs:
+      - data/processed/train.csv
+      - data/processed/val.csv
+      - data/processed/test.csv
+
+  train:
+    cmd: python -m machine_failure.step5_train
+    deps:
+      - src/machine_failure/step4_features.py
+      - src/machine_failure/step5_train.py
+      - src/machine_failure/config.py
+      - data/processed/train.csv
+      - data/processed/val.csv
+      - data/processed/test.csv
+    params:
+      - configs/config.yaml:
+          - features
+          - model
+          - mlflow
+    outs:
+      - models/predictive_maintenance_pipeline.joblib
+    metrics:
+      - reports/metrics.json:
+          cache: false
