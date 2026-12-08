@@ -46,7 +46,7 @@ step4_features.py + step5_train.py
    |
    v
 step6_predict.py (shared validation + inference + logging)
-   |-- imported by app/api.py (FastAPI: /health, /predict, /predict/batch)
+   |-- imported by app/api.py (FastAPI: /, /health, /predict, /predict/batch)
    |-- called by app/ui.py (Streamlit dashboard -> FastAPI)
    |-- appends live requests to data/monitoring/inference_logs.csv
    |
@@ -56,11 +56,11 @@ step7_monitor.py (Evidently drift check: train.csv vs inference_logs.csv)
 ```
 
 How the pieces connect:
-- `configs/config.yaml` and `src/machine_failure/config.py` hold paths, feature lists, split ratios, model hyperparameters, tuned threshold, and MLflow settings in one place.
+- `configs/config.yaml` and `src/machine_failure/config.py` act as the central configuration source for paths, active features, `enable_physics`, split ratios, model hyperparameters, tuned threshold, monitoring settings, and MLflow URIs.
 - `dvc.yaml` and `dvc.lock` wire `step1_ingest.py` through `step5_train.py` into a reproducible 4-stage DAG (`ingest -> validate -> split -> train`).
-- `step2_validate.py` acts as the shared data contract: strict (`allow_nulls=False`) for raw training data, and null-tolerant (`allow_nulls=True`) during live inference so `SimpleImputer` inside the saved pipeline can fill missing sensor readings.
+- `step2_validate.py` builds strict (`allow_nulls=False`) and inference (`allow_nulls=True`) schemas dynamically from active features in `config.yaml`, allowing `SimpleImputer` inside the saved pipeline to fill missing sensor readings.
 - `app/api.py` loads `models/predictive_maintenance_pipeline.joblib` at startup, validates JSON structure via Pydantic, passes records to `step6_predict.py`, and returns probability, binary prediction (`0` or `1`), and risk level (`LOW`, `MEDIUM`, `HIGH`).
-- `app/ui.py` sends single-record or batch CSV requests to FastAPI over HTTP (`API_URL`, defaulting to `http://127.0.0.1:8000` locally or `http://api:8000` inside Docker Compose).
+- `app/ui.py` queries `/health` for active `feature_cols` (falling back to `config.yaml`) and adapts both the Single Check form and Batch CSV checks automatically (`API_URL` defaults to `http://127.0.0.1:8000` locally or `http://api:8000` inside Docker Compose).
 - `tests/` runs fast automated checks in CI (`.github/workflows/ci.yaml`) using an in-memory pipeline fixture so GitHub Actions does not depend on gitignored data or model binaries.
 
 ## Tech Stack
@@ -78,11 +78,11 @@ How the pieces connect:
 1. **Ingestion (`src/machine_failure/step1_ingest.py`)**
    Fetches UCI dataset `601` with retry logic, renames columns to snake_case, drops IDs and `TWF`..`RNF` leakage columns, validates 10,000 rows, and writes `data/raw/ai4i_2020_raw.csv`.
 2. **Validation (`src/machine_failure/step2_validate.py`)**
-   Defines `RAW_DATA_SCHEMA` and `get_feature_schema(allow_nulls=...)` checks covering machine type (`L`, `M`, `H`), temperature ranges, positive rotational speed, non-negative torque and tool wear, and `process_temperature > air_temperature`.
+   Builds schemas dynamically for whichever features are active in `config.yaml`, covering machine type (`L`, `M`, `H`), temperature ranges, positive rotational speed, non-negative torque and tool wear, and `process_temperature > air_temperature`.
 3. **Splitting (`src/machine_failure/step3_split.py`)**
    Creates stratified splits in `data/processed/`: `train.csv` (7,000 rows), `val.csv` (1,500 rows), and `test.csv` (1,500 rows).
 4. **Feature Engineering (`src/machine_failure/step4_features.py`)**
-   Constructs a `ColumnTransformer` + `Pipeline` that imputes missing categorical values (most frequent) and numeric values (median), creates three physical features (`temp_diff`, `power_w`, `wear_torque`), and one-hot encodes `type`.
+   Constructs a `ColumnTransformer` + `Pipeline` that imputes missing categorical values (most frequent) and numeric values (median), conditionally builds domain physics features (`temp_diff`, `power_w`, `wear_torque`) when enabled and source columns exist, and one-hot encodes categorical columns.
 5. **Training (`src/machine_failure/step5_train.py`)**
    Fits a `RandomForestClassifier` (`n_estimators=300`, `max_depth=12`, `class_weight="balanced_subsample"`), evaluates validation and test sets at threshold `0.5359`, logs the run to MLflow, writes `reports/metrics.json`, and saves the model bundle.
 6. **Inference and Serving (`src/machine_failure/step6_predict.py`, `app/api.py`, `app/ui.py`)**
@@ -106,11 +106,11 @@ Machine_Failure/
 |-- .github/workflows/
 |   `-- ci.yaml                      # Runs uv sync --locked and pytest on push/PR
 |-- app/
-|   |-- api.py                       # FastAPI service (/health, /predict, /predict/batch)
+|   |-- api.py                       # FastAPI service (/, /health, /predict, /predict/batch)
 |   |-- start.py                     # Container/Render startup script
 |   `-- ui.py                        # Streamlit web interface
 |-- configs/
-|   `-- config.yaml                  # Paths, features, split config, model params, MLflow URI
+|   `-- config.yaml                  # Central config: features, physics toggle, split, model, monitoring, MLflow
 |-- data/
 |   |-- monitoring/                  # Live inference logs (ignored by Git/DVC)
 |   |-- notebook_data/               # Cleaned notebook export (ignored by Git/DVC)
