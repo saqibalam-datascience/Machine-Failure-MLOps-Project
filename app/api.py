@@ -64,6 +64,15 @@ def get_bundle():
     return bundle
 
 
+@app.get("/")
+def root():
+    return {
+        "service": "Machine Failure Prediction API",
+        "health": "/health",
+        "docs": "/docs",
+    }
+
+
 @app.get("/health")
 def health_check():
     bundle = get_bundle()

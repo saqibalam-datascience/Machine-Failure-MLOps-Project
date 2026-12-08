@@ -1,7 +1,7 @@
 [project]
 name = "machine-failure"
 version = "0.1.0"
-description = "Add your description here"
+description = "End-to-end MLOps pipeline for AI4I 2020 machine failure prediction"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [

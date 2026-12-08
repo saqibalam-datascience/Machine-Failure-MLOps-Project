@@ -38,6 +38,8 @@ def start_ui() -> None:
             "--server.address=0.0.0.0",
             f"--server.port={port}",
             "--server.headless=true",
+            "--server.enableCORS=false",
+            "--server.enableXsrfProtection=false",
         ],
     )
 
