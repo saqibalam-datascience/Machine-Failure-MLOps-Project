@@ -1,12 +1,12 @@
 {
-  "val_pr_auc": 0.8458,
-  "val_roc_auc": 0.9503,
-  "val_f1": 0.8571,
-  "val_precision": 0.975,
-  "val_recall": 0.7647,
-  "test_pr_auc": 0.9449,
-  "test_roc_auc": 0.9887,
-  "test_f1": 0.9149,
-  "test_precision": 1.0,
-  "test_recall": 0.8431
+  "val_pr_auc": 0.6795,
+  "val_roc_auc": 0.9449,
+  "val_f1": 0.6542,
+  "val_precision": 0.625,
+  "val_recall": 0.6863,
+  "test_pr_auc": 0.7135,
+  "test_roc_auc": 0.9603,
+  "test_f1": 0.5895,
+  "test_precision": 0.6364,
+  "test_recall": 0.549
 }

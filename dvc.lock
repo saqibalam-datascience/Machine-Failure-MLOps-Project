@@ -25,7 +25,6 @@ stages:
           categorical_cols:
           - type
           numeric_cols:
-          - air_temperature
           - process_temperature
           - rotational_speed
           - torque
@@ -34,15 +33,15 @@ stages:
     outs:
     - path: data/raw/ai4i_2020_raw.csv
       hash: md5
-      md5: f05d886ff10091eb1f17505fe13a0e44
-      size: 304961
+      md5: f104d02c5ab146126bc32a2ac09a7835
+      size: 244945
   validate:
     cmd: python -m machine_failure.step2_validate
     deps:
     - path: data/raw/ai4i_2020_raw.csv
       hash: md5
-      md5: f05d886ff10091eb1f17505fe13a0e44
-      size: 304961
+      md5: f104d02c5ab146126bc32a2ac09a7835
+      size: 244945
     - path: src/machine_failure/config.py
       hash: md5
       md5: 4480dd7642448eed7da9f22f0667eed4
@@ -56,8 +55,8 @@ stages:
     deps:
     - path: data/raw/ai4i_2020_raw.csv
       hash: md5
-      md5: f05d886ff10091eb1f17505fe13a0e44
-      size: 304961
+      md5: f104d02c5ab146126bc32a2ac09a7835
+      size: 244945
     - path: src/machine_failure/config.py
       hash: md5
       md5: 4480dd7642448eed7da9f22f0667eed4
@@ -82,31 +81,31 @@ stages:
     outs:
     - path: data/processed/test.csv
       hash: md5
-      md5: f7ba46f1977f160352c5a0df623cd963
-      size: 45857
+      md5: 7cbf7191719e63ae370e1b044b3079c3
+      size: 36841
     - path: data/processed/train.csv
       hash: md5
-      md5: 137f593c14c35c8ae4504ba7c1d8ef88
-      size: 213486
+      md5: 6bf622596fdf34fa231047e7074e6103
+      size: 171470
     - path: data/processed/val.csv
       hash: md5
-      md5: 68168d62d28662e26789f1e3bf8dc357
-      size: 45802
+      md5: d9ae100e75dfab59a2ac5d4c057a7570
+      size: 36786
   train:
     cmd: python -m machine_failure.step5_train
     deps:
     - path: data/processed/test.csv
       hash: md5
-      md5: f7ba46f1977f160352c5a0df623cd963
-      size: 45857
+      md5: 7cbf7191719e63ae370e1b044b3079c3
+      size: 36841
     - path: data/processed/train.csv
       hash: md5
-      md5: 137f593c14c35c8ae4504ba7c1d8ef88
-      size: 213486
+      md5: 6bf622596fdf34fa231047e7074e6103
+      size: 171470
     - path: data/processed/val.csv
       hash: md5
-      md5: 68168d62d28662e26789f1e3bf8dc357
-      size: 45802
+      md5: d9ae100e75dfab59a2ac5d4c057a7570
+      size: 36786
     - path: src/machine_failure/config.py
       hash: md5
       md5: 4480dd7642448eed7da9f22f0667eed4
@@ -125,7 +124,6 @@ stages:
           categorical_cols:
           - type
           numeric_cols:
-          - air_temperature
           - process_temperature
           - rotational_speed
           - torque
@@ -147,9 +145,9 @@ stages:
     outs:
     - path: models/predictive_maintenance_pipeline.joblib
       hash: md5
-      md5: 422d1ead771942cf63f73d015bab0186
-      size: 5508917
+      md5: 9f3e5364f4bdfc6b4f1fe20e3e0eb7a4
+      size: 6177699
     - path: reports/metrics.json
       hash: md5
-      md5: 8a2411feb8973f2486056fc76ab10cbf
-      size: 254
+      md5: d9ab45f1de8a795da9fb48cbf7a6f37c
+      size: 256
