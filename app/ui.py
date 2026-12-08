@@ -23,7 +23,7 @@ st.write("Check machine failure risk from sensor readings or batch CSV files.")
 with st.sidebar:
     st.subheader("API Status")
     try:
-        health = requests.get(f"{API_URL}/health", timeout=3).json()
+        health = requests.get(f"{API_URL}/health", timeout=25).json()
         st.success(f"Connected (threshold: {health['threshold']})")
     except Exception:
         st.error(f"Cannot reach API at {API_URL}")
@@ -56,7 +56,7 @@ with tab_single:
             "tool_wear": tool_wear,
         }
         try:
-            resp = requests.post(f"{API_URL}/predict", json=payload, timeout=10)
+            resp = requests.post(f"{API_URL}/predict", json=payload, timeout=60)
             if resp.status_code != 200:
                 st.error(f"Input error ({resp.status_code}): {resp.json().get('detail', resp.text)}")
             else:
@@ -92,7 +92,7 @@ with tab_batch:
                     .to_dict(orient="records")
                 )
                 try:
-                    resp = requests.post(f"{API_URL}/predict/batch", json=records, timeout=30)
+                    resp = requests.post(f"{API_URL}/predict/batch", json=records, timeout=60)
                     if resp.status_code != 200:
                         st.error(f"Batch error ({resp.status_code}): {resp.json().get('detail', resp.text)}")
                     else:
