@@ -12,10 +12,11 @@ This project solves that problem by:
 - Using a stratified 70/15/15 split (`train`, `val`, `test`) so rare failure cases keep the same proportion across every split.
 - Building all preprocessing (missing-value imputation, physics feature engineering, and one-hot encoding) inside a single `scikit-learn` pipeline so training and live serving run identical transformations.
 - Tuning the classification decision threshold (`0.5359`) on validation PR-AUC rather than using a default `0.5` cutoff.
+- Monitoring live production feature drift against the training distribution with Evidently.
 
 ## Solution Architecture and Flow
 
-The project is split into two connected parts: an offline training pipeline managed by DVC and MLflow, and an online prediction layer served through FastAPI and Streamlit.
+The project is split into three connected layers: an offline training pipeline (DVC + MLflow), an online serving layer (FastAPI + Streamlit in Docker), and post-deployment drift monitoring (Evidently).
 
 ```text
 UCI Dataset (id=601)
@@ -40,6 +41,10 @@ step6_predict.py (shared validation + inference + logging)
    |-- imported by app/api.py (FastAPI: /health, /predict, /predict/batch)
    |-- called by app/ui.py (Streamlit dashboard -> FastAPI)
    |-- appends live requests to data/monitoring/inference_logs.csv
+   |
+   v
+step7_monitor.py (Evidently drift check: train.csv vs inference_logs.csv)
+   |-- writes reports/monitoring_report.html and reports/monitoring_summary.json
 ```
 
 How the pieces connect:
@@ -47,7 +52,8 @@ How the pieces connect:
 - `dvc.yaml` and `dvc.lock` wire `step1_ingest.py` through `step5_train.py` into a reproducible 4-stage DAG (`ingest -> validate -> split -> train`).
 - `step2_validate.py` acts as the shared data contract: strict (`allow_nulls=False`) for raw training data, and null-tolerant (`allow_nulls=True`) during live inference so `SimpleImputer` inside the saved pipeline can fill missing sensor readings.
 - `app/api.py` loads `models/predictive_maintenance_pipeline.joblib` at startup, validates JSON structure via Pydantic, passes records to `step6_predict.py`, and returns probability, binary prediction (`0` or `1`), and risk level (`LOW`, `MEDIUM`, `HIGH`).
-- `app/ui.py` sends single-record or batch CSV requests to FastAPI over HTTP (`API_URL`, defaulting to `http://127.0.0.1:8000`).
+- `app/ui.py` sends single-record or batch CSV requests to FastAPI over HTTP (`API_URL`, defaulting to `http://127.0.0.1:8000` locally or `http://api:8000` inside Docker Compose).
+- `tests/` runs fast automated checks in CI (`.github/workflows/ci.yaml`) using an in-memory pipeline fixture so GitHub Actions does not depend on gitignored data or model binaries.
 
 ## Tech Stack
 
@@ -56,6 +62,8 @@ How the pieces connect:
 - **Modeling and Pipelines:** `scikit-learn`, `joblib`
 - **Pipeline and Experiment Tracking:** `dvc`, `mlflow` (SQLite backend)
 - **API and Frontend:** `fastapi`, `uvicorn`, `pydantic`, `streamlit`, `requests`
+- **Monitoring:** `evidently`
+- **Testing, CI and Deployment:** `pytest`, `httpx2`, GitHub Actions, Docker, Docker Compose, Render
 
 ## Pipeline Stages
 
@@ -71,6 +79,8 @@ How the pieces connect:
    Fits a `RandomForestClassifier` (`n_estimators=300`, `max_depth=12`, `class_weight="balanced_subsample"`), evaluates validation and test sets at threshold `0.5359`, logs the run to MLflow, writes `reports/metrics.json`, and saves the model bundle.
 6. **Inference and Serving (`src/machine_failure/step6_predict.py`, `app/api.py`, `app/ui.py`)**
    Runs validated predictions for live API calls (logging inputs and outputs to `data/monitoring/inference_logs.csv`) and standalone batch scoring on `test.csv`.
+7. **Drift Monitoring (`src/machine_failure/step7_monitor.py`)**
+   Runs Evidently `DataSummaryPreset` and `DataDriftPreset` comparing `data/processed/train.csv` against `data/monitoring/inference_logs.csv`, exporting `reports/monitoring_report.html` and `reports/monitoring_summary.json`.
 
 ## Current Model Performance
 
@@ -85,6 +95,8 @@ From `reports/metrics.json` at decision threshold `0.5359`:
 
 ```text
 Machine_Failure/
+|-- .github/workflows/
+|   `-- ci.yaml                      # Runs uv sync --locked and pytest on push/PR
 |-- app/
 |   |-- api.py                       # FastAPI service (/health, /predict, /predict/batch)
 |   `-- ui.py                        # Streamlit web interface
@@ -95,9 +107,10 @@ Machine_Failure/
 |   |-- notebook_data/               # Cleaned notebook export (ignored by Git/DVC)
 |   |-- processed/                   # train.csv, val.csv, test.csv, test_predictions.csv
 |   `-- raw/                         # ai4i_2020_raw.csv
-|-- models/                          # Saved joblib pipeline bundle
+|-- models/                          # Saved joblib pipeline bundle (ignored binary + .gitkeep)
 |-- reports/
-|   `-- metrics.json                 # DVC-tracked validation and test metrics
+|   |-- metrics.json                 # DVC-tracked validation and test metrics
+|   `-- monitoring_summary.json      # Latest Evidently drift summary
 |-- src/machine_failure/
 |   |-- notebooks/                   # EDA and experimentation notebooks
 |   |-- config.py                    # YAML loader and project-root path helper
@@ -106,10 +119,19 @@ Machine_Failure/
 |   |-- step3_split.py
 |   |-- step4_features.py
 |   |-- step5_train.py
-|   `-- step6_predict.py
+|   |-- step6_predict.py
+|   `-- step7_monitor.py
+|-- tests/
+|   |-- conftest.py
+|   |-- test_api.py
+|   |-- test_pipeline.py
+|   `-- test_validation.py
+|-- Dockerfile
+|-- docker-compose.yml
 |-- dvc.yaml
 |-- dvc.lock
 |-- pyproject.toml
+|-- render.yaml
 `-- requirements.txt
 ```
 
@@ -118,7 +140,7 @@ Machine_Failure/
 ### 1. Install dependencies
 
 ```bash
-uv sync
+uv sync --link-mode=copy
 ```
 
 ### 2. Run the training pipeline with DVC
@@ -133,7 +155,7 @@ uv run dvc repro
 uv run mlflow ui --backend-store-uri sqlite:///mlflow.db
 ```
 
-### 4. Start the prediction API and Streamlit UI
+### 4. Start the prediction API and Streamlit UI locally
 
 Terminal 1 (FastAPI):
 
@@ -148,3 +170,34 @@ uv run streamlit run app/ui.py
 ```
 
 API interactive docs are available at `http://127.0.0.1:8000/docs` and the UI runs at `http://localhost:8501`.
+
+### 5. Run Evidently drift monitoring
+
+After sending predictions through the API/UI so `data/monitoring/inference_logs.csv` exists:
+
+```bash
+uv run python -m machine_failure.step7_monitor
+```
+
+### 6. Run automated tests
+
+```bash
+uv run pytest -v
+```
+
+### 7. Run with Docker Compose
+
+Make sure `models/predictive_maintenance_pipeline.joblib` has been generated via `uv run dvc repro`, then start both containers:
+
+```bash
+docker compose up --build
+```
+
+- FastAPI docs: `http://localhost:8000/docs`
+- Streamlit UI: `http://localhost:8501`
+
+### 8. Deploy on Render
+
+Connect your GitHub repository in Render as a **Blueprint** using `render.yaml`:
+- `machine-failure-api` builds from `Dockerfile`, trains the pipeline on first boot if the `.joblib` artifact is absent, and serves FastAPI with `/health` checks.
+- `machine-failure-ui` runs Streamlit; set its `API_URL` environment variable to the deployed `https://machine-failure-api...onrender.com` URL.

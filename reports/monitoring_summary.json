@@ -1,0 +1,9 @@
+{
+  "reference_rows": 7000,
+  "current_rows": 19,
+  "drifted_columns_count": 6,
+  "drifted_columns_share": 1.0,
+  "dataset_drift_detected": true,
+  "html_report": "reports/monitoring_report.html",
+  "predicted_failure_rate": 0.0526
+}

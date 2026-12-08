@@ -64,7 +64,7 @@ def predict_records(records, bundle=None, log_predictions: bool = True) -> list[
         df = pd.DataFrame(records)
 
     df = df.reindex(columns=feature_cols)
-    df = df.replace({None: np.nan})
+    df = df.where(pd.notna(df), np.nan)
     df = validate_features(df, allow_nulls=True)
 
     # Ensure missing categorical values use np.nan rather than pandas <NA> for SimpleImputer

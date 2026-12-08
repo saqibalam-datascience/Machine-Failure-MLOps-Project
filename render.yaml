@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: machine-failure-api
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /health
+    dockerCommand: >-
+      sh -c "if [ ! -f models/predictive_maintenance_pipeline.joblib ]; then
+      python -m machine_failure.step1_ingest &&
+      python -m machine_failure.step3_split &&
+      python -m machine_failure.step5_train;
+      fi && uvicorn app.api:app --host 0.0.0.0 --port ${PORT:-8000}"
+
+  - type: web
+    name: machine-failure-ui
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    dockerCommand: >-
+      sh -c "streamlit run app/ui.py --server.address=0.0.0.0 --server.port=${PORT:-8501} --server.headless=true"
+    envVars:
+      - key: API_URL
+        sync: false # Set to deployed API URL (e.g. https://machine-failure-api.onrender.com)
