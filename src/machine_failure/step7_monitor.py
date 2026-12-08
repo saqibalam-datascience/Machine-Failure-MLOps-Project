@@ -8,7 +8,7 @@ from evidently import Report
 from evidently.presets import DataDriftPreset, DataSummaryPreset
 import pandas as pd
 
-from machine_failure.config import load_config, resolve_path
+from machine_failure.config import get_feature_lists, load_config, resolve_path
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s")
 
@@ -32,7 +32,8 @@ def run_monitoring(
     """Compare live/batch features against training baseline and save HTML + JSON reports."""
     config = load_config()
     mon_cfg = config.get("monitoring", {})
-    feature_cols = config["features"]["categorical_cols"] + config["features"]["numeric_cols"]
+    cat_cols, num_cols = get_feature_lists(config)
+    feature_cols = cat_cols + num_cols
 
     reference_path = reference_path or (Path(config["data"]["processed_dir"]) / "train.csv")
     current_path = current_path or mon_cfg.get("inference_log_path", "data/monitoring/inference_logs.csv")

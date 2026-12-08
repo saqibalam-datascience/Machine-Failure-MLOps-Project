@@ -6,7 +6,7 @@ import time
 import pandas as pd
 from ucimlrepo import fetch_ucirepo
 
-from machine_failure.config import load_config, resolve_path
+from machine_failure.config import get_feature_lists, load_config, resolve_path
 from machine_failure.step2_validate import validate_raw_data
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s")
@@ -41,15 +41,18 @@ def ingest_data():
     raw_path = resolve_path(config["data"]["raw_path"])
     expected_rows = config["data"]["expected_rows"]
     target_col = config["data"]["target_col"]
-    feature_cols = config["features"]["categorical_cols"] + config["features"]["numeric_cols"]
+    cat_cols, num_cols = get_feature_lists(config)
+    feature_cols = cat_cols + num_cols
 
     dataset = fetch_dataset(config["data"]["uci_id"])
 
-    # Keep only the 6 physical features and the binary target (drop IDs and TWF..RNF)
+    # Keep only active physical features and the binary target (drop IDs and TWF..RNF)
     df = pd.concat([dataset.data.features, dataset.data.targets[["Machine failure"]]], axis=1)
-    df = df.rename(columns=COLUMN_RENAME_MAP)
+    rename_map = {**COLUMN_RENAME_MAP, "Machine failure": target_col}
+    df = df.rename(columns=rename_map)
     df = df[feature_cols + [target_col]].copy()
-    df["type"] = df["type"].astype(str).str.strip()
+    if "type" in df.columns:
+        df["type"] = df["type"].astype(str).str.strip()
 
     if len(df) != expected_rows:
         raise ValueError(f"Expected {expected_rows} rows, got {len(df)}.")

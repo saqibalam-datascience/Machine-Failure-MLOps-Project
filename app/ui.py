@@ -6,12 +6,12 @@ import pandas as pd
 import requests
 import streamlit as st
 
-from machine_failure.config import load_config
+from machine_failure.config import get_feature_lists
 
 API_URL = os.getenv("API_URL", "http://127.0.0.1:8000")
 
-cfg_features = load_config()["features"]
-default_feature_cols = cfg_features["categorical_cols"] + cfg_features["numeric_cols"]
+cat_cols, num_cols = get_feature_lists()
+default_feature_cols = cat_cols + num_cols
 
 st.set_page_config(page_title="Machine Failure Monitor", layout="centered")
 st.title("Machine Failure Monitor")

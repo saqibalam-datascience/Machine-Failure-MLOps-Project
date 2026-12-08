@@ -20,7 +20,7 @@ os.environ["MLFLOW_DISABLE_AGENT_HINT"] = "1"
 import mlflow
 import mlflow.sklearn
 
-from machine_failure.config import load_config, resolve_path
+from machine_failure.config import get_feature_lists, load_config, resolve_path
 from machine_failure.step4_features import build_preprocessor
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s")
@@ -34,9 +34,9 @@ def evaluate(model: Pipeline, X: pd.DataFrame, y: pd.Series, threshold: float, p
     return {
         f"{prefix}_pr_auc": round(float(average_precision_score(y, probs)), 4),
         f"{prefix}_roc_auc": round(float(roc_auc_score(y, probs)), 4),
-        f"{prefix}_f1": round(float(f1_score(y, preds)), 4),
-        f"{prefix}_precision": round(float(precision_score(y, preds)), 4),
-        f"{prefix}_recall": round(float(recall_score(y, preds)), 4),
+        f"{prefix}_f1": round(float(f1_score(y, preds, zero_division=0)), 4),
+        f"{prefix}_precision": round(float(precision_score(y, preds, zero_division=0)), 4),
+        f"{prefix}_recall": round(float(recall_score(y, preds, zero_division=0)), 4),
     }
 
 
@@ -44,9 +44,8 @@ def train_model():
     """Train the pipeline on train.csv, evaluate on val/test, log to MLflow, and save joblib."""
     config = load_config()
     processed_dir = resolve_path(config["data"]["processed_dir"])
-    cat_cols = config["features"]["categorical_cols"]
-    num_cols = config["features"]["numeric_cols"]
-    enable_physics = config["features"].get("enable_physics", True)
+    cat_cols, num_cols = get_feature_lists(config)
+    enable_physics = (config.get("features") or {}).get("enable_physics", True)
     feature_cols = cat_cols + num_cols
     target_col = config["data"]["target_col"]
 

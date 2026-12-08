@@ -28,3 +28,12 @@ def load_config(config_path: str | Path = DEFAULT_CONFIG_PATH) -> dict[str, Any]
         raise ValueError(f"Config file must parse to a YAML mapping: {resolved}")
 
     return config
+
+
+def get_feature_lists(config: dict[str, Any] | None = None) -> tuple[list[str], list[str]]:
+    """Return (categorical_cols, numeric_cols) cleanly even if a YAML list is empty."""
+    cfg = config or load_config()
+    features = cfg.get("features") or {}
+    cat_cols = list(features.get("categorical_cols") or [])
+    num_cols = list(features.get("numeric_cols") or [])
+    return cat_cols, num_cols

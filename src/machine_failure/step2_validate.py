@@ -5,7 +5,7 @@ import logging
 import pandas as pd
 import pandera.pandas as pa
 
-from machine_failure.config import load_config, resolve_path
+from machine_failure.config import get_feature_lists, load_config, resolve_path
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s")
 
@@ -39,8 +39,8 @@ def _build_column_rules(allow_nulls: bool) -> dict[str, pa.Column]:
 
 def get_active_feature_cols(config: dict | None = None) -> list[str]:
     """Read active categorical and numeric feature names from config.yaml."""
-    cfg = config or load_config()
-    return cfg["features"]["categorical_cols"] + cfg["features"]["numeric_cols"]
+    cat_cols, num_cols = get_feature_lists(config)
+    return cat_cols + num_cols
 
 
 def get_feature_schema(
@@ -51,6 +51,8 @@ def get_feature_schema(
     active_cols = feature_cols if feature_cols is not None else get_active_feature_cols()
     all_rules = _build_column_rules(allow_nulls=allow_nulls)
     columns = {col: all_rules[col] for col in active_cols if col in all_rules}
+    if not columns:
+        raise ValueError("At least one valid feature column must be enabled in config.yaml.")
 
     checks = [pa.Check(lambda df: len(df) > 0, error="DataFrame cannot be empty.")]
     if {"air_temperature", "process_temperature"}.issubset(columns):

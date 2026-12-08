@@ -9,7 +9,7 @@ from sklearn.impute import SimpleImputer
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import FunctionTransformer, OneHotEncoder
 
-from machine_failure.config import load_config, resolve_path
+from machine_failure.config import get_feature_lists, load_config, resolve_path
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s")
 
@@ -104,8 +104,7 @@ if __name__ == "__main__":
     train_path = resolve_path(config["data"]["processed_dir"]) / "train.csv"
     train_df = pd.read_csv(train_path)
 
-    cat_cols = config["features"]["categorical_cols"]
-    num_cols = config["features"]["numeric_cols"]
+    cat_cols, num_cols = get_feature_lists(config)
     enable_physics = config["features"].get("enable_physics", True)
     preprocessor = build_preprocessor(cat_cols, num_cols, enable_physics=enable_physics)
 

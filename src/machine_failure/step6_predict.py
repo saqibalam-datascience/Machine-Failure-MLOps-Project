@@ -7,7 +7,7 @@ import joblib
 import numpy as np
 import pandas as pd
 
-from machine_failure.config import load_config, resolve_path
+from machine_failure.config import get_feature_lists, load_config, resolve_path
 from machine_failure.step2_validate import validate_features
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s")
@@ -44,8 +44,16 @@ def log_inference(inputs_df: pd.DataFrame, probs, preds) -> None:
     log_df["prediction"] = preds
     log_df["timestamp"] = datetime.now(timezone.utc).isoformat()
 
-    write_header = not log_path.exists()
-    log_df.to_csv(log_path, mode="a", header=write_header, index=False)
+    if log_path.exists():
+        existing_cols = list(pd.read_csv(log_path, nrows=0).columns)
+        if existing_cols == list(log_df.columns):
+            log_df.to_csv(log_path, mode="a", header=False, index=False)
+        else:
+            backup_path = log_path.with_name(f"{log_path.stem}_previous.csv")
+            log_path.replace(backup_path)
+            log_df.to_csv(log_path, index=False)
+    else:
+        log_df.to_csv(log_path, index=False)
 
 
 def predict_records(records, bundle=None, log_predictions: bool = True) -> list[dict]:
@@ -58,7 +66,7 @@ def predict_records(records, bundle=None, log_predictions: bool = True) -> list[
     feature_cols = bundle["feature_cols"]
     cat_cols = bundle.get("categorical_cols")
     if cat_cols is None:
-        cat_cols = load_config()["features"]["categorical_cols"]
+        cat_cols, _ = get_feature_lists()
 
     if isinstance(records, dict):
         df = pd.DataFrame([records])

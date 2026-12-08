@@ -9,7 +9,7 @@ data:
 features:
   categorical_cols: ["type"]
   numeric_cols:
-    # - "air_temperature"
+    - "air_temperature"
     - "process_temperature"
     - "rotational_speed"
     - "torque"

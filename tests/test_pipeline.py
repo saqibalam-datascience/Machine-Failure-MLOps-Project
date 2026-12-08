@@ -6,6 +6,7 @@ import pytest
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.pipeline import Pipeline
 
+from machine_failure import step6_predict
 from machine_failure.step4_features import add_physics_features, build_preprocessor
 from machine_failure.step6_predict import get_risk_level, predict_records
 
@@ -108,3 +109,19 @@ def test_pipeline_works_without_tool_wear():
     )
     assert len(results) == 1
     assert results[0]["prediction"] in (0, 1)
+
+
+def test_log_inference_rotates_on_schema_change(tmp_path, monkeypatch):
+    log_file = tmp_path / "inference_logs.csv"
+    monkeypatch.setattr(step6_predict, "INFERENCE_LOG_PATH", str(log_file))
+
+    df6 = pd.DataFrame([{"type": "M", "air_temperature": 298.9, "torque": 35.8}])
+    step6_predict.log_inference(df6, [0.1], [0])
+
+    df5 = pd.DataFrame([{"air_temperature": 298.9, "torque": 35.8}])
+    step6_predict.log_inference(df5, [0.2], [0])
+
+    assert (tmp_path / "inference_logs_previous.csv").exists()
+    latest = pd.read_csv(log_file)
+    assert "type" not in latest.columns
+    assert len(latest) == 1
