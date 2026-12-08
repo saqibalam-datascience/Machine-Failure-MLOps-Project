@@ -13,8 +13,8 @@ stages:
       size: 2402
     - path: src/machine_failure/step2_validate.py
       hash: md5
-      md5: 4b5d0cda879be4933325041a333addef
-      size: 3098
+      md5: 88f8548f695ac5c70559ce76894d449d
+      size: 4441
     params:
       configs/config.yaml:
         data.expected_rows: 10000
@@ -30,6 +30,7 @@ stages:
           - rotational_speed
           - torque
           - tool_wear
+          enable_physics: true
     outs:
     - path: data/raw/ai4i_2020_raw.csv
       hash: md5
@@ -48,8 +49,8 @@ stages:
       size: 948
     - path: src/machine_failure/step2_validate.py
       hash: md5
-      md5: 4b5d0cda879be4933325041a333addef
-      size: 3098
+      md5: 88f8548f695ac5c70559ce76894d449d
+      size: 4441
   split:
     cmd: python -m machine_failure.step3_split
     deps:
@@ -63,8 +64,8 @@ stages:
       size: 948
     - path: src/machine_failure/step2_validate.py
       hash: md5
-      md5: 4b5d0cda879be4933325041a333addef
-      size: 3098
+      md5: 88f8548f695ac5c70559ce76894d449d
+      size: 4441
     - path: src/machine_failure/step3_split.py
       hash: md5
       md5: b22a9747966d34b82bb1ed62a39865f7
@@ -112,12 +113,12 @@ stages:
       size: 948
     - path: src/machine_failure/step4_features.py
       hash: md5
-      md5: 62b6ed32b8b686e06666d1468160c42d
-      size: 3052
+      md5: 50e867d4b90032401a4384d9f49e0641
+      size: 4067
     - path: src/machine_failure/step5_train.py
       hash: md5
-      md5: 9881f2c50e68481f58e5a51b6dd42de8
-      size: 4334
+      md5: 711299c9894edd9041f6f74b748ba74e
+      size: 4656
     params:
       configs/config.yaml:
         features:
@@ -129,6 +130,7 @@ stages:
           - rotational_speed
           - torque
           - tool_wear
+          enable_physics: true
         mlflow:
           tracking_uri: sqlite:///mlflow.db
           experiment_name: ai4i-predictive-maintenance
@@ -145,8 +147,8 @@ stages:
     outs:
     - path: models/predictive_maintenance_pipeline.joblib
       hash: md5
-      md5: 8209779ee27bec7969bfa3f1294f832b
-      size: 5508896
+      md5: 422d1ead771942cf63f73d015bab0186
+      size: 5508917
     - path: reports/metrics.json
       hash: md5
       md5: 8a2411feb8973f2486056fc76ab10cbf

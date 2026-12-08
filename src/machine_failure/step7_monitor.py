@@ -1,4 +1,4 @@
-"""Step 7: Generate an Evidently data drift report comparing inference logs to training data."""
+"""Step 7: Generate an Evidently data drift report driven by settings in config.yaml."""
 
 import json
 import logging
@@ -12,10 +12,6 @@ from machine_failure.config import load_config, resolve_path
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s")
 
-DEFAULT_CURRENT_PATH = "data/monitoring/inference_logs.csv"
-DEFAULT_HTML_PATH = "reports/monitoring_report.html"
-DEFAULT_SUMMARY_PATH = "reports/monitoring_summary.json"
-
 
 def _extract_drift_stats(snapshot_dict: dict) -> tuple[int, float]:
     """Read drifted column count and share from an Evidently snapshot dictionary."""
@@ -27,18 +23,22 @@ def _extract_drift_stats(snapshot_dict: dict) -> tuple[int, float]:
 
 
 def run_monitoring(
-    current_path: str | Path = DEFAULT_CURRENT_PATH,
+    current_path: str | Path | None = None,
     reference_path: str | Path | None = None,
-    html_path: str | Path = DEFAULT_HTML_PATH,
-    summary_path: str | Path = DEFAULT_SUMMARY_PATH,
-    drift_share: float = 0.5,
+    html_path: str | Path | None = None,
+    summary_path: str | Path | None = None,
+    drift_share: float | None = None,
 ) -> dict:
     """Compare live/batch features against training baseline and save HTML + JSON reports."""
     config = load_config()
+    mon_cfg = config.get("monitoring", {})
     feature_cols = config["features"]["categorical_cols"] + config["features"]["numeric_cols"]
 
-    if reference_path is None:
-        reference_path = Path(config["data"]["processed_dir"]) / "train.csv"
+    reference_path = reference_path or (Path(config["data"]["processed_dir"]) / "train.csv")
+    current_path = current_path or mon_cfg.get("inference_log_path", "data/monitoring/inference_logs.csv")
+    html_path = html_path or mon_cfg.get("html_report_path", "reports/monitoring_report.html")
+    summary_path = summary_path or mon_cfg.get("summary_path", "reports/monitoring_summary.json")
+    share_limit = float(drift_share if drift_share is not None else mon_cfg.get("drift_share", 0.5))
 
     ref_file = resolve_path(reference_path)
     cur_file = resolve_path(current_path)
@@ -54,7 +54,7 @@ def run_monitoring(
         raise ValueError(f"Inference log at {cur_file} is empty.")
     cur_df = cur_raw[feature_cols]
 
-    report = Report([DataSummaryPreset(), DataDriftPreset(drift_share=drift_share)])
+    report = Report([DataSummaryPreset(), DataDriftPreset(drift_share=share_limit)])
     snapshot = report.run(current_data=cur_df, reference_data=ref_df)
 
     html_file = resolve_path(html_path)
@@ -67,7 +67,7 @@ def run_monitoring(
         "current_rows": int(len(cur_df)),
         "drifted_columns_count": drifted_count,
         "drifted_columns_share": drifted_share,
-        "dataset_drift_detected": drifted_share >= drift_share,
+        "dataset_drift_detected": drifted_share >= share_limit,
         "html_report": str(html_path),
     }
     if "prediction" in cur_raw.columns:

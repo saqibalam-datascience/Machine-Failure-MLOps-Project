@@ -15,3 +15,5 @@ mlartifacts/
 mlflow.db
 mlflow.db-*
 reports/*.html
+
+docs/

@@ -12,7 +12,7 @@ from machine_failure.step2_validate import validate_features
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s")
 
-INFERENCE_LOG_PATH = "data/monitoring/inference_logs.csv"
+INFERENCE_LOG_PATH: str | None = None
 
 
 def load_model_bundle():
@@ -34,8 +34,9 @@ def get_risk_level(prob: float, threshold: float) -> str:
 
 
 def log_inference(inputs_df: pd.DataFrame, probs, preds) -> None:
-    """Append inference inputs and predictions to a CSV log for Stage 6 monitoring."""
-    log_path = resolve_path(INFERENCE_LOG_PATH)
+    """Append inference inputs and predictions to the configured monitoring log CSV."""
+    cfg_log = load_config().get("monitoring", {}).get("inference_log_path", "data/monitoring/inference_logs.csv")
+    log_path = resolve_path(INFERENCE_LOG_PATH or cfg_log)
     log_path.parent.mkdir(parents=True, exist_ok=True)
 
     log_df = inputs_df.copy()
@@ -48,13 +49,16 @@ def log_inference(inputs_df: pd.DataFrame, probs, preds) -> None:
 
 
 def predict_records(records, bundle=None, log_predictions: bool = True) -> list[dict]:
-    """Validate sensor records and return failure predictions."""
+    """Validate sensor records against the active feature schema and return predictions."""
     if bundle is None:
         bundle = load_model_bundle()
 
     pipeline = bundle["pipeline"]
     threshold = float(bundle["threshold"])
     feature_cols = bundle["feature_cols"]
+    cat_cols = bundle.get("categorical_cols")
+    if cat_cols is None:
+        cat_cols = load_config()["features"]["categorical_cols"]
 
     if isinstance(records, dict):
         df = pd.DataFrame([records])
@@ -65,10 +69,12 @@ def predict_records(records, bundle=None, log_predictions: bool = True) -> list[
 
     df = df.reindex(columns=feature_cols)
     df = df.where(pd.notna(df), np.nan)
-    df = validate_features(df, allow_nulls=True)
+    df = validate_features(df, allow_nulls=True, feature_cols=feature_cols)
 
     # Ensure missing categorical values use np.nan rather than pandas <NA> for SimpleImputer
-    df["type"] = df["type"].astype(object).where(df["type"].notna(), np.nan)
+    for col in cat_cols:
+        if col in df.columns:
+            df[col] = df[col].astype(object).where(df[col].notna(), np.nan)
 
     probs = pipeline.predict_proba(df)[:, 1]
     preds = (probs >= threshold).astype(int)
@@ -99,7 +105,9 @@ if __name__ == "__main__":
     outputs = predict_records(df_test[bundle["feature_cols"]], bundle=bundle, log_predictions=False)
     out_df = pd.concat([df_test.reset_index(drop=True), pd.DataFrame(outputs)], axis=1)
 
-    out_path = processed_dir / "test_predictions.csv"
+    default_out = str(processed_dir / "test_predictions.csv")
+    out_path = resolve_path(config.get("reports", {}).get("predictions_path", default_out))
+    out_path.parent.mkdir(parents=True, exist_ok=True)
     out_df.to_csv(out_path, index=False)
 
     predicted_failures = int(out_df["prediction"].sum())

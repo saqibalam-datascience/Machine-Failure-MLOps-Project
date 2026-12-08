@@ -80,15 +80,18 @@ def health_check():
         "status": "ok",
         "model_loaded": True,
         "threshold": float(bundle["threshold"]),
+        "feature_cols": bundle["feature_cols"],
     }
 
 
 def _run_prediction(records: list[dict]) -> list[dict]:
-    """Reject all-null records and run validated inference."""
-    if any(all(value is None for value in rec.values()) for rec in records):
+    """Reject all-null records for active model features and run validated inference."""
+    bundle = get_bundle()
+    active_cols = bundle["feature_cols"]
+    if any(all(rec.get(col) is None for col in active_cols) for rec in records):
         raise HTTPException(status_code=422, detail="At least one sensor value must be provided.")
     try:
-        return predict_records(records, bundle=get_bundle())
+        return predict_records(records, bundle=bundle)
     except (pa.errors.SchemaErrors, ValueError) as err:
         raise HTTPException(status_code=422, detail=str(err))
 

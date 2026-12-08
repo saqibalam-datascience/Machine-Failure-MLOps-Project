@@ -1,16 +1,17 @@
 """Startup helper for container/Render deployments (bootstraps model if missing)."""
 
 import os
-from pathlib import Path
 import subprocess
 import sys
 
-MODEL_PATH = Path("models/predictive_maintenance_pipeline.joblib")
+from machine_failure.config import load_config, resolve_path
 
 
 def start_api() -> None:
+    model_path = resolve_path(load_config()["model"]["artifact_path"])
+
     # Train the model in short-lived subprocesses so memory is freed before serving
-    if not MODEL_PATH.exists():
+    if not model_path.exists():
         for module in (
             "machine_failure.step1_ingest",
             "machine_failure.step3_split",

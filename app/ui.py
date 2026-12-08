@@ -6,24 +6,23 @@ import pandas as pd
 import requests
 import streamlit as st
 
+from machine_failure.config import load_config
+
 API_URL = os.getenv("API_URL", "http://127.0.0.1:8000")
-FEATURE_COLS = [
-    "type",
-    "air_temperature",
-    "process_temperature",
-    "rotational_speed",
-    "torque",
-    "tool_wear",
-]
+
+cfg_features = load_config()["features"]
+default_feature_cols = cfg_features["categorical_cols"] + cfg_features["numeric_cols"]
 
 st.set_page_config(page_title="Machine Failure Monitor", layout="centered")
 st.title("Machine Failure Monitor")
 st.write("Check machine failure risk from sensor readings or batch CSV files.")
 
+active_cols = list(default_feature_cols)
 with st.sidebar:
     st.subheader("API Status")
     try:
         health = requests.get(f"{API_URL}/health", timeout=25).json()
+        active_cols = health.get("feature_cols", default_feature_cols)
         st.success(f"Connected (threshold: {health['threshold']})")
     except Exception:
         st.error(f"Cannot reach API at {API_URL}")
@@ -34,27 +33,30 @@ tab_single, tab_batch = st.tabs(["Single Check", "Batch CSV"])
 with tab_single:
     with st.form("sensor_form"):
         col1, col2 = st.columns(2)
-        with col1:
-            machine_type = st.selectbox("Machine Type", ["L", "M", "H"], index=1)
-            air_temp = st.number_input("Air Temperature (K)", value=298.9, step=0.5)
-            process_temp = st.number_input("Process Temperature (K)", value=310.6, step=0.5)
-        with col2:
-            rpm = st.number_input("Rotational Speed (rpm)", value=1679.0, min_value=1.0, step=10.0)
-            torque = st.number_input("Torque (Nm)", value=35.8, min_value=0.0, step=1.0)
-            tool_wear = st.number_input("Tool Wear (min)", value=14.0, min_value=0.0, step=5.0)
+        payload = {}
+        torque = None
 
-        missing_torque = st.checkbox("Torque reading missing")
+        with col1:
+            if "type" in active_cols:
+                payload["type"] = st.selectbox("Machine Type", ["L", "M", "H"], index=1)
+            if "air_temperature" in active_cols:
+                payload["air_temperature"] = st.number_input("Air Temperature (K)", value=298.9, step=0.5)
+            if "process_temperature" in active_cols:
+                payload["process_temperature"] = st.number_input("Process Temperature (K)", value=310.6, step=0.5)
+        with col2:
+            if "rotational_speed" in active_cols:
+                payload["rotational_speed"] = st.number_input("Rotational Speed (rpm)", value=1679.0, min_value=1.0, step=10.0)
+            if "torque" in active_cols:
+                torque = st.number_input("Torque (Nm)", value=35.8, min_value=0.0, step=1.0)
+            if "tool_wear" in active_cols:
+                payload["tool_wear"] = st.number_input("Tool Wear (min)", value=14.0, min_value=0.0, step=5.0)
+
+        missing_torque = st.checkbox("Torque reading missing") if "torque" in active_cols else False
         submitted = st.form_submit_button("Run Prediction")
 
     if submitted:
-        payload = {
-            "type": machine_type,
-            "air_temperature": air_temp,
-            "process_temperature": process_temp,
-            "rotational_speed": rpm,
-            "torque": None if missing_torque else torque,
-            "tool_wear": tool_wear,
-        }
+        if "torque" in active_cols:
+            payload["torque"] = None if missing_torque else torque
         try:
             resp = requests.post(f"{API_URL}/predict", json=payload, timeout=60)
             if resp.status_code != 200:
@@ -81,14 +83,14 @@ with tab_batch:
         st.dataframe(df_in.head())
 
         if st.button("Predict Batch"):
-            missing_cols = [c for c in FEATURE_COLS if c not in df_in.columns]
+            missing_cols = [c for c in active_cols if c not in df_in.columns]
             if missing_cols:
                 st.error(f"Missing required columns: {missing_cols}")
             else:
                 records = (
-                    df_in[FEATURE_COLS]
+                    df_in[active_cols]
                     .astype(object)
-                    .where(pd.notna(df_in[FEATURE_COLS]), None)
+                    .where(pd.notna(df_in[active_cols]), None)
                     .to_dict(orient="records")
                 )
                 try:

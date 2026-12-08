@@ -46,6 +46,7 @@ def train_model():
     processed_dir = resolve_path(config["data"]["processed_dir"])
     cat_cols = config["features"]["categorical_cols"]
     num_cols = config["features"]["numeric_cols"]
+    enable_physics = config["features"].get("enable_physics", True)
     feature_cols = cat_cols + num_cols
     target_col = config["data"]["target_col"]
 
@@ -62,7 +63,7 @@ def train_model():
 
     pipeline = Pipeline(
         steps=[
-            ("preprocessor", build_preprocessor(cat_cols, num_cols)),
+            ("preprocessor", build_preprocessor(cat_cols, num_cols, enable_physics=enable_physics)),
             ("model", RandomForestClassifier(**model_params)),
         ]
     )
@@ -86,7 +87,7 @@ def train_model():
 
     with mlflow.start_run(run_name="production_rf_pipeline"):
         mlflow.set_tag("stage", "production_training")
-        mlflow.log_params({**model_params, "threshold": threshold})
+        mlflow.log_params({**model_params, "threshold": threshold, "enable_physics": enable_physics})
         mlflow.log_metrics(all_metrics)
         mlflow.sklearn.log_model(
             sk_model=pipeline,
@@ -99,11 +100,20 @@ def train_model():
     # Save production bundle for FastAPI serving
     model_path = resolve_path(config["model"]["artifact_path"])
     model_path.parent.mkdir(parents=True, exist_ok=True)
-    joblib.dump({"pipeline": pipeline, "threshold": threshold, "feature_cols": feature_cols}, model_path)
+    joblib.dump(
+        {
+            "pipeline": pipeline,
+            "threshold": threshold,
+            "feature_cols": feature_cols,
+            "categorical_cols": cat_cols,
+        },
+        model_path,
+    )
     logging.info("Saved model artifact -> %s", model_path)
 
     # Save metrics JSON for DVC tracking
-    metrics_path = resolve_path("reports/metrics.json")
+    metrics_rel = config.get("reports", {}).get("metrics_path", "reports/metrics.json")
+    metrics_path = resolve_path(metrics_rel)
     metrics_path.parent.mkdir(parents=True, exist_ok=True)
     metrics_path.write_text(json.dumps(all_metrics, indent=2), encoding="utf-8")
     logging.info("Saved metrics -> %s", metrics_path)

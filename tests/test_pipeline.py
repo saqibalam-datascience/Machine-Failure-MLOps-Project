@@ -3,8 +3,10 @@
 import numpy as np
 import pandas as pd
 import pytest
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.pipeline import Pipeline
 
-from machine_failure.step4_features import add_physics_features
+from machine_failure.step4_features import add_physics_features, build_preprocessor
 from machine_failure.step6_predict import get_risk_level, predict_records
 
 
@@ -59,3 +61,50 @@ def test_predict_with_valid_and_missing_sensors(fitted_bundle):
         assert 0.0 <= item["failure_probability"] <= 1.0
         assert item["prediction"] in (0, 1)
         assert item["risk_level"] in ("LOW", "MEDIUM", "HIGH")
+
+
+def test_pipeline_works_without_tool_wear():
+    cat_cols = ["type"]
+    num_cols = ["air_temperature", "process_temperature", "rotational_speed", "torque"]
+    cols = cat_cols + num_cols
+
+    train_df = pd.DataFrame(
+        [
+            ("L", 298.0, 308.5, 1550, 40.0, 0),
+            ("M", 299.0, 309.5, 1600, 38.0, 0),
+            ("L", 303.0, 311.0, 1320, 60.0, 1),
+            ("M", 303.5, 311.5, 1300, 62.0, 1),
+        ],
+        columns=cols + ["machine_failure"],
+    )
+
+    pipe = Pipeline(
+        [
+            ("preprocessor", build_preprocessor(cat_cols, num_cols, enable_physics=True)),
+            ("model", RandomForestClassifier(n_estimators=5, random_state=42)),
+        ]
+    )
+    pipe.fit(train_df[cols], train_df["machine_failure"])
+
+    bundle = {
+        "pipeline": pipe,
+        "threshold": 0.5,
+        "feature_cols": cols,
+        "categorical_cols": cat_cols,
+    }
+    results = predict_records(
+        [
+            {
+                "type": "M",
+                "air_temperature": 298.9,
+                "process_temperature": 310.6,
+                "rotational_speed": 1650,
+                "torque": None,
+                "tool_wear": 99,
+            }
+        ],
+        bundle=bundle,
+        log_predictions=False,
+    )
+    assert len(results) == 1
+    assert results[0]["prediction"] in (0, 1)

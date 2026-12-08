@@ -60,3 +60,11 @@ def test_invalid_values_and_extra_column_rejected():
     extra_col["UID"] = 1
     with pytest.raises(pa.errors.SchemaErrors):
         validate_features(pd.DataFrame([extra_col]), allow_nulls=True)
+
+
+def test_schema_adapts_when_feature_is_removed():
+    subset_cols = ["type", "air_temperature", "process_temperature", "rotational_speed", "torque"]
+    row = {col: SAMPLE_ROW[col] for col in subset_cols}
+
+    df = validate_features(pd.DataFrame([row]), allow_nulls=True, feature_cols=subset_cols)
+    assert list(df.columns) == subset_cols

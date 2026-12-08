@@ -14,6 +14,7 @@ features:
     - "rotational_speed"
     - "torque"
     - "tool_wear"
+  enable_physics: true
 
 split:
   test_size: 0.15
@@ -31,6 +32,16 @@ model:
     class_weight: "balanced_subsample"
     random_state: 42
     n_jobs: -1
+
+reports:
+  metrics_path: "reports/metrics.json"
+  predictions_path: "data/processed/test_predictions.csv"
+
+monitoring:
+  inference_log_path: "data/monitoring/inference_logs.csv"
+  html_report_path: "reports/monitoring_report.html"
+  summary_path: "reports/monitoring_summary.json"
+  drift_share: 0.5
 
 mlflow:
   tracking_uri: "sqlite:///mlflow.db"
